@@ -1,0 +1,16 @@
+{
+  "name": "stonex-shoptet-reprice",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Pravidelné přecenění Shoptet feedu podle StoneX katalogu",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "reprice": "node src/cli.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "node-cron": "^3.0.3"
+  },
+  "engines": { "node": ">=18" }
+}

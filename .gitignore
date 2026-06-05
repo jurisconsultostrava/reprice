@@ -1,0 +1,6 @@
+node_modules/
+data/source.xml
+data/margins.csv
+data/output_feed.xml
+data/report.json
+data/manual/*.json

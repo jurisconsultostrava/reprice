@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Přecenění StoneX → Shoptet</title>
+<style>
+  :root { --bg:#faf8f4; --card:#fff; --ink:#1a1a1a; --muted:#6b6b6b;
+          --gold:#b8860b; --line:#e8e2d6; --ok:#2e7d32; --warn:#c77700; --err:#c62828; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;
+         background:var(--bg); color:var(--ink); }
+  header { background:#1a1a1a; color:#fff; padding:16px 24px; display:flex;
+           align-items:center; gap:12px; }
+  header b { color:var(--gold); }
+  .wrap { max-width:1100px; margin:24px auto; padding:0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px;
+          padding:20px; margin-bottom:18px; }
+  .card h2 { margin:0 0 14px; font-size:16px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .stat { flex:1; min-width:140px; background:var(--bg); border-radius:8px; padding:12px 14px; }
+  .stat .n { font-size:22px; font-weight:700; color:var(--gold); }
+  .stat .l { font-size:12px; color:var(--muted); }
+  button { background:var(--gold); color:#fff; border:0; border-radius:7px;
+           padding:10px 18px; font-size:14px; cursor:pointer; font-weight:600; }
+  button.sec { background:#eee; color:#333; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  label { font-size:13px; color:var(--muted); display:block; margin-bottom:4px; }
+  input[type=text],input[type=number] { padding:8px 10px; border:1px solid var(--line);
+           border-radius:6px; font-size:14px; width:160px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+  th,td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { font-size:11px; padding:2px 8px; border-radius:20px; }
+  .pill.priced { background:#e8f5e9; color:var(--ok); }
+  .pill.skip { background:#fff3e0; color:var(--warn); }
+  .feedurl { font-family:monospace; background:var(--bg); padding:8px 12px;
+             border-radius:6px; border:1px dashed var(--line); word-break:break-all; }
+  .muted { color:var(--muted); font-size:13px; }
+  .upload { margin:6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <span>⚜</span><div>Přecenění <b>StoneX → Shoptet</b></div>
+</header>
+<div class="wrap">
+
+  <div class="card">
+    <h2>Stav</h2>
+    <div class="row">
+      <div class="stat"><div class="n" id="s-updated">–</div><div class="l">přeceněno</div></div>
+      <div class="stat"><div class="n" id="s-total">–</div><div class="l">StoneX produktů</div></div>
+      <div class="stat"><div class="n" id="s-source">–</div><div class="l">zdroj dat</div></div>
+      <div class="stat"><div class="n" id="s-when">–</div><div class="l">poslední běh</div></div>
+    </div>
+    <p style="margin-top:14px">Feed pro Shoptet (vlož do importu):</p>
+    <div class="feedurl" id="feedurl">…</div>
+    <div class="row" style="margin-top:14px">
+      <button id="run">Přecenit teď</button>
+      <button class="sec" id="refresh">Obnovit stav</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Nastavení</h2>
+    <div class="row">
+      <div>
+        <label>Koeficient marže (2/3 = snížit o třetinu)</label>
+        <input type="number" id="coef" step="0.01" min="0" max="2">
+      </div>
+      <div>
+        <label>Plán (cron)</label>
+        <input type="text" id="cron" placeholder="0 * * * *">
+      </div>
+      <div>
+        <label>Pojistka hmotnosti</label>
+        <select id="wcheck"><option value="true">zapnuto</option><option value="false">vypnuto</option></select>
+      </div>
+      <div style="align-self:flex-end">
+        <button id="save">Uložit</button>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:10px">Cron: <code>0 * * * *</code> = každou hodinu, <code>*/30 * * * *</code> = každých 30 min, <code>0 8-20 * * *</code> = každou hodinu 8–20h.</p>
+  </div>
+
+  <div class="card">
+    <h2>Zdrojové soubory</h2>
+    <div class="upload"><label>Shoptet XML export (source.xml)</label>
+      <input type="file" id="f-xml" accept=".xml"></div>
+    <div class="upload"><label>CSV marží (cenotvorba)</label>
+      <input type="file" id="f-csv" accept=".csv"></div>
+    <div class="upload"><label>StoneX JSON (ruční, pokud API nejede) — můžeš nahrát víc</label>
+      <input type="file" id="f-json" accept=".json" multiple></div>
+    <p class="muted">Po nahrání klikni „Přecenit teď“.</p>
+  </div>
+
+  <div class="card">
+    <h2>Report posledního běhu</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="filter" placeholder="filtr podle názvu/kódu…" style="width:280px">
+      <span class="muted" id="rep-count"></span>
+    </div>
+    <div style="max-height:480px; overflow:auto">
+      <table id="rep">
+        <thead><tr><th>Produkt</th><th>Kód</th><th class="num">StoneX</th>
+          <th class="num">Nová cena</th><th class="num">Marže%</th><th>Kov</th><th>Stav</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+<script>
+const $ = s => document.querySelector(s);
+let reportRows = [];
+
+async function load() {
+  const r = await fetch('/api/status').then(r=>r.json());
+  $('#feedurl').textContent = location.origin + '/output_feed.xml';
+  const lr = r.lastRun;
+  $('#s-updated').textContent = lr ? lr.updated : '–';
+  $('#s-total').textContent = lr ? lr.total : '–';
+  $('#s-source').textContent = lr ? (lr.source==='api'?'API':'ruční') : '–';
+  $('#s-when').textContent = lr ? new Date(lr.at).toLocaleString('cs-CZ') : 'nikdy';
+  $('#coef').value = r.settings.marginCoef.toFixed(3);
+  $('#cron').value = r.settings.cronSchedule;
+  $('#wcheck').value = String(r.settings.weightCheck);
+  reportRows = r.report?.report || [];
+  renderReport();
+}
+function renderReport() {
+  const f = $('#filter').value.toLowerCase();
+  const rows = reportRows.filter(x =>
+    !f || (x.name||'').toLowerCase().includes(f) || (x.code||'').includes(f));
+  $('#rep-count').textContent = `${rows.length} položek`;
+  $('#rep tbody').innerHTML = rows.slice(0,500).map(x => `
+    <tr><td>${x.name||''}</td><td>${x.code||''}</td>
+    <td class="num">${x.stonex?Math.round(x.stonex).toLocaleString('cs-CZ'):''}</td>
+    <td class="num">${x.newPrice?x.newPrice.toLocaleString('cs-CZ'):''}</td>
+    <td class="num">${x.margin??''}</td><td>${x.metal||''}</td>
+    <td><span class="pill ${x.status==='priced'?'priced':'skip'}">${x.status}</span></td></tr>`).join('');
+}
+$('#filter').oninput = renderReport;
+$('#refresh').onclick = load;
+$('#run').onclick = async () => {
+  $('#run').disabled = true; $('#run').textContent = 'Přeceňuji…';
+  try { await fetch('/api/run',{method:'POST'}); await load(); }
+  finally { $('#run').disabled = false; $('#run').textContent = 'Přecenit teď'; }
+};
+$('#save').onclick = async () => {
+  await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ marginCoef:parseFloat($('#coef').value),
+      cronSchedule:$('#cron').value, weightCheck:$('#wcheck').value==='true' })});
+  await load(); alert('Uloženo.');
+};
+async function uploadText(file, url, type) {
+  const txt = await file.text();
+  await fetch(url,{method:'POST',headers:{'Content-Type':type},body:txt});
+}
+$('#f-xml').onchange = e => e.target.files[0] &&
+  uploadText(e.target.files[0],'/api/source-xml','application/xml').then(()=>alert('XML nahráno'));
+$('#f-csv').onchange = e => e.target.files[0] &&
+  uploadText(e.target.files[0],'/api/margins-csv','text/csv').then(()=>alert('CSV nahráno'));
+$('#f-json').onchange = async e => {
+  for (const f of e.target.files) {
+    const txt = await f.text();
+    await fetch('/api/manual-json/'+encodeURIComponent(f.name),
+      {method:'POST',headers:{'Content-Type':'application/json'},body:txt});
+  }
+  alert('JSON nahrán');
+};
+load();
+</script>
+</body>
+</html>
